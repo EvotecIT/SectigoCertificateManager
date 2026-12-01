@@ -1,4 +1,4 @@
-﻿# SectigoCertificateManager
+# SectigoCertificateManager
 
 C# client library, PowerShell module and CLI for managing Sectigo certificates
 through both the legacy SCM REST API (username/password) and the Admin
@@ -31,8 +31,8 @@ dotnet test SectigoCertificateManager.Tests/SectigoCertificateManager.Tests.cspr
 ./Build/Build-Project.ps1                                                        # NuGet packages into Artefacts/ProjectBuild
 ```
 
-- Library targets: `net472`, `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`.
-  PowerShell: `net472` and `net8.0`. Tests: `net472`, `net8.0`, `net9.0`
+- Library targets: `net472`, `netstandard2.0`, `net8.0`, `net10.0`.
+  PowerShell: `net472` and `net8.0`. Tests: `net472`, `net8.0`, `net10.0`
   (`net472` needs Mono outside Windows).
 - `-ConfigurationGateMode Publish`, `Build-Project.ps1 -PublishNuget $true` and
   `-PublishGitHub $true` are release-only.
