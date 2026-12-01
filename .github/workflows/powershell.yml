@@ -33,7 +33,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            9.0.x
             8.0.x
 
       - name: Setup PowerShell modules
@@ -95,7 +94,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            9.0.x
             8.0.x
 
       - name: Install PowerShell modules
@@ -137,7 +135,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            9.0.x
             8.0.x
 
       - name: Install PowerShell modules
@@ -179,7 +176,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            9.0.x
             8.0.x
 
       - name: Install Mono
@@ -226,7 +222,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            9.0.x
             8.0.x
 
       - name: Install Mono
