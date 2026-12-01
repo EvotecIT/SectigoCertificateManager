@@ -10,7 +10,7 @@ version 25.6 explicitly, use `ApiVersion.V25_6`.
 
 - NuGet: `dotnet add package SectigoCertificateManager`
 - PowerShell module (built from this repo): `Import-Module SectigoCertificateManager`
- - Targets: `net10.0`, `net9.0`, `net8.0`, `netstandard2.0`, `net472`
+ - Targets: `net10.0`, `net8.0`, `netstandard2.0`, `net472`
 - License: MIT · Source: https://github.com/EvotecIT/SectigoCertificateManager
 
 The core library now supports two connection modes:
