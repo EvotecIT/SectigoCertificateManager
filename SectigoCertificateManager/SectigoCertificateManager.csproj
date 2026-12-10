@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <PackageVersion>0.5.0</PackageVersion>
     <Title>Sectigo Certificate Manager SDK</Title>
     <Description>
       Multi-targeted client library for the Sectigo Certificate Manager legacy and Admin Operations
@@ -9,9 +10,9 @@
     </Description>
     <AssemblyName>SectigoCertificateManager</AssemblyName>
     <AssemblyTitle>SectigoCertificateManager</AssemblyTitle>
-    <VersionPrefix>0.4.0</VersionPrefix>
-    <AssemblyVersion>0.4.0</AssemblyVersion>
-    <FileVersion>0.4.0</FileVersion>
+    <VersionPrefix>0.5.0</VersionPrefix>
+    <AssemblyVersion>0.5.0</AssemblyVersion>
+    <FileVersion>0.5.0</FileVersion>
     <TargetFrameworks>net472;netstandard2.0;net8.0;net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
