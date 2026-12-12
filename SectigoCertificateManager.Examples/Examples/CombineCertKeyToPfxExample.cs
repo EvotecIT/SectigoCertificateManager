@@ -22,7 +22,7 @@ public static class CombineCertKeyToPfxExample {
         var request = new CertificateRequest("CN=example.com", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
 #endif
         using var certWithKey = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        using var certificate = new X509Certificate2(certWithKey.Export(X509ContentType.Cert));
+        using var certificate = X509CertificateLoader.LoadCertificate(certWithKey.Export(X509ContentType.Cert));
 
         var pfx = CertificateExport.CreatePfx(certificate, key);
         Console.WriteLine($"Generated PFX with {pfx.Length} bytes");

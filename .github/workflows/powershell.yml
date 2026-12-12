@@ -33,7 +33,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            8.0.x
 
       - name: Setup PowerShell modules
         run: |
@@ -94,7 +93,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            8.0.x
 
       - name: Install PowerShell modules
         shell: powershell
@@ -135,7 +133,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            8.0.x
 
       - name: Install PowerShell modules
         shell: pwsh
@@ -176,7 +173,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            8.0.x
 
       - name: Install Mono
         run: |
@@ -222,7 +218,6 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            8.0.x
 
       - name: Install Mono
         run: brew install mono
