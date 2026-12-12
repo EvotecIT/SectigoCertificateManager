@@ -24,15 +24,15 @@ Operations API (OAuth2 client credentials).
 ```powershell
 dotnet build SectigoCertificateManager.sln -c Release
 dotnet test SectigoCertificateManager.sln -c Release
-dotnet test SectigoCertificateManager.Tests/SectigoCertificateManager.Tests.csproj -f net8.0 --filter "FullyQualifiedName~ClassName"
+dotnet test SectigoCertificateManager.Tests/SectigoCertificateManager.Tests.csproj -f net10.0 --filter "FullyQualifiedName~ClassName"
 ./Module/Build/Build-Module.ps1 -SignModule $false                               # build the module
 ./Module/Build/Build-Module.ps1 -ConfigurationGateMode Documentation -SignModule $false   # regenerate Module/Docs
 ./Module/SectigoCertificateManager.Tests.ps1                                     # module Pester tests
 ./Build/Build-Project.ps1                                                        # NuGet packages into Artefacts/ProjectBuild
 ```
 
-- Library targets: `net472`, `netstandard2.0`, `net8.0`, `net10.0`.
-  PowerShell: `net472` and `net8.0`. Tests: `net472`, `net8.0`, `net10.0`
+- Library targets: `net472`, `netstandard2.0`, `net10.0`.
+  PowerShell: `net472` and `net10.0`. Tests: `net472`, `net10.0`
   (`net472` needs Mono outside Windows).
 - `-ConfigurationGateMode Publish`, `Build-Project.ps1 -PublishNuget $true` and
   `-PublishGitHub $true` are release-only.

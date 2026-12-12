@@ -1,9 +1,9 @@
 Describe "Client disposal" {
     BeforeAll {
         dotnet build "$PSScriptRoot/../../SectigoCertificateManager.PowerShell" -c Release | Out-Null
-        $psModule = Join-Path $PSScriptRoot '../../SectigoCertificateManager.PowerShell/bin/Release/net8.0/SectigoCertificateManager.PowerShell.dll'
+        $psModule = Join-Path $PSScriptRoot '../../SectigoCertificateManager.PowerShell/bin/Release/net10.0/SectigoCertificateManager.PowerShell.dll'
         Import-Module $psModule
-        $lib = Join-Path $PSScriptRoot '../../SectigoCertificateManager/bin/Release/net8.0/SectigoCertificateManager.dll'
+        $lib = Join-Path $PSScriptRoot '../../SectigoCertificateManager/bin/Release/net10.0/SectigoCertificateManager.dll'
         Add-Type -Path $lib
         Add-Type -AssemblyName System.Net.Http
         Add-Type -TypeDefinition @'

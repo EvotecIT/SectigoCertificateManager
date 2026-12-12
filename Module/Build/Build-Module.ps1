@@ -83,7 +83,7 @@ Build-Module -ModuleName 'SectigoCertificateManager' -NoInteractive {
         NETBinaryModule                   = 'SectigoCertificateManager.PowerShell.dll'
         NETBinaryModuleDocumentation      = $true
         NETConfiguration                  = 'Release'
-        NETFramework                      = 'net472', 'net8.0'
+        NETFramework                      = 'net472', 'net10.0'
         DotSourceLibraries                = $true
         NETSearchClass                    = 'SectigoCertificateManager.PowerShell.NewSectigoOrderCommand'
         RefreshPSD1Only                   = $true
