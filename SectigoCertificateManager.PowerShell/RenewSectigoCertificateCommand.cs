@@ -98,7 +98,7 @@ public sealed class RenewSectigoCertificateCommand : PSCmdlet {
                 throw new PSInvalidOperationException("Renewing by certificate id requires an Admin (OAuth2) connection. Run Connect-Sectigo with -ClientId/-ClientSecret first.");
             }
 
-            var service = new CertificateService(adminConfig);
+            using var service = new CertificateService(adminConfig);
             WriteVerbose($"Renewing certificate Id={CertificateId} using the Admin API with DCV mode '{DcvMode}'.");
             var request = new RenewCertificateRequest {
                 Csr = Csr,

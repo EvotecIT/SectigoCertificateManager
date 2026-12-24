@@ -29,7 +29,6 @@
 
   <ItemGroup Condition=" '$(TargetFramework)' == 'net472' ">
     <Compile Remove="CertificateExportTests.cs" />
-    <Compile Remove="CsrGeneratorTests.cs" />
     <Compile Remove="AuthorityInfoAccessTests.cs" />
   </ItemGroup>
 

@@ -27,6 +27,8 @@ public sealed class SectigoClient : ISectigoClient, IDisposable {
     private string? _token;
     private DateTimeOffset? _tokenExpiresAt;
     private readonly string? _tokenCachePath;
+    private readonly string _baseUrl;
+    private readonly string _customerUri;
     private bool _disposed;
 
     private void ThrowIfDisposed() {
@@ -52,7 +54,7 @@ public sealed class SectigoClient : ISectigoClient, IDisposable {
     /// <param name="httpClient">Optional pre-configured HTTP client.</param>
     public SectigoClient(ApiConfig config, HttpClient? httpClient = null) {
         if (httpClient is null) {
-            var handler = new HttpClientHandler();
+            var handler = SecureEndpoint.CreateHandler();
             if (config.ClientCertificate is not null) {
                 handler.ClientCertificates.Add(config.ClientCertificate);
             }
@@ -63,6 +65,8 @@ public sealed class SectigoClient : ISectigoClient, IDisposable {
         }
 
         _client = httpClient;
+        _baseUrl = config.BaseUrl;
+        _customerUri = config.CustomerUri;
         string baseUrl = config.BaseUrl;
         if (!baseUrl.EndsWith("/", StringComparison.Ordinal)) {
             baseUrl += "/";
@@ -303,7 +307,7 @@ public sealed class SectigoClient : ISectigoClient, IDisposable {
             var info = await _refreshToken(cancellationToken).ConfigureAwait(false);
             _token = info.Token;
             _tokenExpiresAt = info.ExpiresAt;
-            ApiConfigLoader.WriteToken(info, _tokenCachePath);
+            ApiConfigLoader.WriteToken(info, _tokenCachePath, _baseUrl, _customerUri);
             _client.DefaultRequestHeaders.Remove("login");
             _client.DefaultRequestHeaders.Remove("password");
             _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", info.Token);

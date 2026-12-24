@@ -161,7 +161,7 @@ Invoke-SectigoCertificateRenewal -CertificateId 17331734 -Csr (Get-Content .\new
 # - If you need a CSR at runtime, use the CsrGenerator helper (see SectigoCertificateManager.Examples) before calling Invoke-SectigoCertificateRenewal.
 # - After renewal, download the new certificate for delivery:
 #     Export-SectigoCertificate -CertificateId $newId -Path './renewed.cer'
-#     Export-SectigoCertificate -CertificateId $newId -Format Pfx -PfxPassword (Read-Host -AsSecureString 'Password') -Path './renewed.pfx'
+#   Sectigo returns the certificate only. Keep the private key made with the request ($csr.PrivateKeyPem) next to it.
 
 # Generate a CSR (PowerShell)
 $csr = New-SectigoCsr -CommonName 'example.com' -DnsName 'example.com','www.example.com' -Organization 'Example' -Country 'US'
@@ -172,6 +172,7 @@ Invoke-SectigoCertificateRenewal -CertificateId 11552108 -Csr $csr.Csr -DcvMode 
 # Use generated CSR for a legacy order
 $order = New-SectigoOrder -CertificateType 501 -Term 365 -Csr $csr.Csr -SubjectAlternativeNames 'example.com','www.example.com'
 
+# Revoke with a reason (Admin connection). The legacy API deletes the certificate and takes no reason.
 Remove-SectigoCertificate -CertificateId 17331734 -ReasonCode KeyCompromise -Reason 'Key compromised'
 
 # Inventory and most order/organization-related cmdlets currently remain

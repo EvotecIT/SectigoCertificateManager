@@ -8,10 +8,11 @@ namespace SectigoCertificateManager.PowerShell;
 
 /// <summary>Deletes (or revokes) a certificate.</summary>
 /// <para>Uses the active Sectigo connection to remove a certificate, revoking it when using the Admin API.</para>
+/// <para>The legacy API deletes without a reason, so ReasonCode and Reason require an Admin connection.</para>
 /// <list type="alertSet">
 ///   <item>
 ///     <term>Irreversible</term>
-///     <description>Deleting a certificate cannot be undone.</description>
+///     <description>Revoking or deleting a certificate cannot be undone.</description>
 ///   </item>
 /// </list>
 /// <example>
@@ -56,7 +57,17 @@ public sealed class RemoveSectigoCertificateCommand : AsyncPSCmdlet {
             ThrowTerminatingError(record);
         }
 
-        if (!ShouldProcess($"Certificate {CertificateId}", "Delete")) {
+        var usingAdmin = ConnectionHelper.TryGetAdminConfig(SessionState, out var adminConfig) && adminConfig is not null;
+        var reasonGiven = MyInvocation.BoundParameters.ContainsKey(nameof(ReasonCode)) || MyInvocation.BoundParameters.ContainsKey(nameof(Reason));
+        if (!usingAdmin && reasonGiven && SessionState.PSVariable.GetValue("SectigoApiConfig") is ApiConfig) {
+            ThrowTerminatingError(new ErrorRecord(
+                new PSInvalidOperationException("The legacy API deletes the certificate and does not record a revocation reason. Connect with -ClientId and -ClientSecret to revoke it with a reason, or leave out -ReasonCode and -Reason to delete it."),
+                "RevocationReasonRequiresAdmin",
+                ErrorCategory.InvalidOperation,
+                CertificateId));
+        }
+
+        if (!ShouldProcess($"Certificate {CertificateId}", usingAdmin ? $"Revoke (reason: {ReasonCode})" : "Delete")) {
             return;
         }
 
@@ -64,11 +75,9 @@ public sealed class RemoveSectigoCertificateCommand : AsyncPSCmdlet {
         var effectiveToken = linked.Token;
 
         CertificateService? service = null;
-        var usingAdmin = false;
         try {
-            if (ConnectionHelper.TryGetAdminConfig(SessionState, out var adminConfig) && adminConfig is not null) {
-                service = new CertificateService(adminConfig);
-                usingAdmin = true;
+            if (usingAdmin) {
+                service = new CertificateService(adminConfig!);
             } else {
                 var config = ConnectionHelper.GetLegacyConfig(SessionState);
                 service = new CertificateService(config);

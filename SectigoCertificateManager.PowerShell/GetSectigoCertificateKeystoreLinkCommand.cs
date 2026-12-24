@@ -63,7 +63,7 @@ public sealed class GetSectigoCertificateKeystoreLinkCommand : AsyncPSCmdlet {
         var effectiveToken = linked.Token;
 
         WriteVerbose($"Requesting keystore download link for certificate Id={CertificateId} with format '{FormatType}' using the Admin API.");
-        var service = new CertificateService(adminConfig!);
+        using var service = new CertificateService(adminConfig!);
         var link = await service
             .CreateKeystoreDownloadLinkAsync(CertificateId, FormatType, Passphrase, effectiveToken)
             .ConfigureAwait(false);
