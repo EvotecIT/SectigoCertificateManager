@@ -166,6 +166,31 @@ public sealed class ApiConfigLoaderTests : IDisposable {
         Assert.Equal("user", config.Username);
     }
 
+    [Theory]
+    [InlineData("https://other.example/", "cst1")]
+    [InlineData("https://example.com", "cst2")]
+    public void Load_IgnoresATokenCachedForAnotherServerOrCustomer(string baseUrl, string customerUri) {
+        var tokenPath = Path.Combine(_environment.RootDirectory, "token.json");
+        var configPath = Path.Combine(_environment.RootDirectory, "cred.json");
+        ApiConfigLoader.WriteToken(new TokenInfo("tok", DateTimeOffset.UtcNow.AddMinutes(10)), tokenPath, "https://example.com/", "cst1");
+        File.WriteAllText(configPath, $"{{\"baseUrl\":\"{baseUrl}\",\"username\":\"user\",\"password\":\"pass\",\"customerUri\":\"{customerUri}\"}}");
+
+        Assert.Null(ApiConfigLoader.Load(configPath, tokenPath).Token);
+    }
+
+    [Fact]
+    public void Load_SignsInAgainWhenTheTokenCacheIsDamaged() {
+        var tokenPath = Path.Combine(_environment.RootDirectory, "token.json");
+        var configPath = Path.Combine(_environment.RootDirectory, "cred.json");
+        File.WriteAllText(tokenPath, "{\"token\":");
+        File.WriteAllText(configPath, "{\"baseUrl\":\"https://example.com\",\"username\":\"user\",\"password\":\"pass\",\"customerUri\":\"cst1\"}");
+
+        var config = ApiConfigLoader.Load(configPath, tokenPath);
+
+        Assert.Null(config.Token);
+        Assert.Equal("user", config.Username);
+    }
+
     [Fact]
     public void Load_FromFile_UsesValidTokenCache() {
         var tempDir = _environment.RootDirectory;

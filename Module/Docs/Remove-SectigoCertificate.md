@@ -17,6 +17,8 @@ Remove-SectigoCertificate [-CertificateId] <int> [-ApiVersion <ApiVersion>] [-Re
 ## DESCRIPTION
 Uses the active Sectigo connection to remove a certificate, revoking it when using the Admin API.
 
+The legacy API deletes without a reason, so ReasonCode and Reason require an Admin connection.
+
 ## EXAMPLES
 
 ### EXAMPLE 1
@@ -128,4 +130,4 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ### Irreversible
 
-Deleting a certificate cannot be undone.
+Revoking or deleting a certificate cannot be undone.

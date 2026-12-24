@@ -46,6 +46,18 @@ public sealed class CertificateExportTests {
         }
     }
 
+    [Fact]
+    public void SavePem_StartsWithTheHeaderAndAcceptsABareFileName() {
+        using var cert = CreateCertificate();
+        var path = Path.GetRandomFileName();
+        try {
+            CertificateExport.SavePem(cert, path);
+            Assert.Equal((byte)'-', File.ReadAllBytes(path)[0]);
+        } finally {
+            File.Delete(path);
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -200,16 +212,14 @@ public sealed class CertificateExportTests {
     }
 
     [Fact]
-    public void SavePem_UsesUtf8Encoding() {
+    public void SavePem_WritesNoByteOrderMark() {
         using var cert = CreateCertificate();
         var dir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         var path = Path.Combine(dir, Path.GetRandomFileName());
         try {
             CertificateExport.SavePem(cert, path);
             var bytes = File.ReadAllBytes(path);
-            var preamble = Encoding.UTF8.GetPreamble();
-            Assert.True(bytes.Take(preamble.Length).SequenceEqual(preamble));
-            var text = Encoding.UTF8.GetString(bytes, preamble.Length, bytes.Length - preamble.Length);
+            var text = Encoding.UTF8.GetString(bytes);
             var expected = new StringBuilder()
                 .AppendLine("-----BEGIN CERTIFICATE-----")
                 .AppendLine(Convert.ToBase64String(cert.Export(X509ContentType.Cert), Base64FormattingOptions.InsertLineBreaks))
@@ -224,7 +234,7 @@ public sealed class CertificateExportTests {
     }
 
     [Fact]
-    public void SavePemChain_UsesUtf8Encoding() {
+    public void SavePemChain_WritesNoByteOrderMark() {
         using var rootKey = RSA.Create(2048);
 #if NET472
         var rootRequest = new CertificateRequest(
@@ -258,9 +268,7 @@ public sealed class CertificateExportTests {
         try {
             CertificateExport.SavePemChain(leafCert, path, new[] { rootCert });
             var bytes = File.ReadAllBytes(path);
-            var preamble = Encoding.UTF8.GetPreamble();
-            Assert.True(bytes.Take(preamble.Length).SequenceEqual(preamble));
-            var text = Encoding.UTF8.GetString(bytes, preamble.Length, bytes.Length - preamble.Length);
+            var text = Encoding.UTF8.GetString(bytes);
 
             using var chain = new X509Chain();
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;

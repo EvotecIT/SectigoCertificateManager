@@ -1,5 +1,6 @@
 namespace SectigoCertificateManager;
 
+using SectigoCertificateManager.Utilities;
 using System;
 using System.Net.Http;
 using System.Security.Cryptography.X509Certificates;
@@ -41,7 +42,7 @@ public sealed class ApiConfig(
     TimeSpan? retryInitialDelay = null,
     string? tokenCachePath = null) {
     /// <summary>Gets the base URL of the API endpoint.</summary>
-    public string BaseUrl { get; } = baseUrl;
+    public string BaseUrl { get; } = SecureEndpoint.RequireHttps(baseUrl, nameof(baseUrl));
 
     /// <summary>Gets the user name used for authentication.</summary>
     public string Username { get; } = username;

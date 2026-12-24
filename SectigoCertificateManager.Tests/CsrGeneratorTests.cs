@@ -90,6 +90,70 @@ public sealed class CsrGeneratorTests {
 #endif
     }
 
+    [Theory]
+    [InlineData(CsrKeyType.Rsa, CsrCurve.P256)]
+    [InlineData(CsrKeyType.Ecdsa, CsrCurve.P256)]
+    [InlineData(CsrKeyType.Ecdsa, CsrCurve.P384)]
+    [InlineData(CsrKeyType.Ecdsa, CsrCurve.P521)]
+    public void Generate_ReturnsThePrivateKeyOfTheRequest(CsrKeyType keyType, CsrCurve curve) {
+        var result = CsrGenerator.Generate(new CsrOptions { CommonName = "example.com", KeyType = keyType, Curve = curve });
+
+        byte[] request = PemBytes(result.Csr);
+        byte[] publicKey = PemBytes(result.PublicKeyPem);
+        Assert.Equal(publicKey, PublicKeyOf(PemBytes(result.PrivateKeyPem)));
+        Assert.Contains(Convert.ToBase64String(publicKey), PossibleSlices(request, publicKey.Length));
+    }
+
+    [Theory]
+    [InlineData("Example, Inc.")]
+    [InlineData("Example, OU=Other")]
+    [InlineData("The \"Best\" Example")]
+    public void Generate_KeepsPunctuationInsideOneSubjectField(string organization) {
+        var result = CsrGenerator.Generate(new CsrOptions { CommonName = "example.com", Organization = organization, KeyType = CsrKeyType.Ecdsa });
+
+        byte[] request = PemBytes(result.Csr);
+        // .NET Framework writes characters outside PrintableString as UTF-16.
+        Assert.True(
+            System.Text.Encoding.ASCII.GetString(request).Contains(organization)
+            || System.Text.Encoding.ASCII.GetString(request).Replace("\0", string.Empty).Contains(organization));
+    }
+
+    [Fact]
+    public void Generate_RefusesWeakKeysAndHashes() {
+        Assert.Throws<ArgumentException>(() => CsrGenerator.Generate(new CsrOptions { CommonName = "example.com", KeySize = 1024 }));
+        Assert.Throws<ArgumentException>(() => CsrGenerator.Generate(new CsrOptions { CommonName = "example.com", HashAlgorithm = "SHA1" }));
+    }
+
+    private static byte[] PemBytes(string pem) =>
+        Convert.FromBase64String(string.Concat(pem.Split('\n').Where(static line => !line.StartsWith("-----", StringComparison.Ordinal))));
+
+    private static string[] PossibleSlices(byte[] data, int length) =>
+        Enumerable.Range(0, data.Length - length + 1).Select(start => Convert.ToBase64String(data, start, length)).ToArray();
+
+    // Imports the key with the platform's own reader, so a wrongly written structure cannot pass.
+    private static byte[] PublicKeyOf(byte[] pkcs8) {
+#if NET472
+        using var key = System.Security.Cryptography.CngKey.Import(pkcs8, System.Security.Cryptography.CngKeyBlobFormat.Pkcs8PrivateBlob);
+        if (key.AlgorithmGroup == CngAlgorithmGroup.Rsa) {
+            using var rsa = new RSACng(key);
+            return Pkcs8Encoder.ExportPublic(rsa);
+        }
+
+        using var ecdsa = new ECDsaCng(key);
+        return Pkcs8Encoder.ExportPublic(ecdsa);
+#else
+        try {
+            using var rsa = RSA.Create();
+            rsa.ImportPkcs8PrivateKey(pkcs8, out _);
+            return rsa.ExportSubjectPublicKeyInfo();
+        } catch (CryptographicException) {
+            using var ecdsa = ECDsa.Create();
+            ecdsa.ImportPkcs8PrivateKey(pkcs8, out _);
+            return ecdsa.ExportSubjectPublicKeyInfo();
+        }
+#endif
+    }
+
 #if NET8_0_OR_GREATER
     private static byte[] DecodePem(string pem, string label) {
         var lines = pem.Split('\n')

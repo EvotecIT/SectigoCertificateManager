@@ -17,6 +17,8 @@ Export-SectigoCertificate [-CertificateId] <int> -Path <string> [-ApiVersion <Ap
 ## DESCRIPTION
 Uses the active Sectigo connection, downloads the certificate, and saves it to disk.
 
+The file never contains the private key. When Sectigo holds the key, use Get-SectigoCertificateKeystoreLink to download both.
+
 ## EXAMPLES
 
 ### EXAMPLE 1

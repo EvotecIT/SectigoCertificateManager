@@ -54,7 +54,15 @@ public static class CsrGenerator {
 
         var hash = new HashAlgorithmName(string.IsNullOrWhiteSpace(options.HashAlgorithm)
             ? "SHA256"
-            : options.HashAlgorithm);
+            : options.HashAlgorithm.Trim().ToUpperInvariant());
+
+        if (hash != HashAlgorithmName.SHA256 && hash != HashAlgorithmName.SHA384 && hash != HashAlgorithmName.SHA512) {
+            throw new ArgumentException("Use SHA256, SHA384 or SHA512.", nameof(options));
+        }
+
+        if (options.KeyType == CsrKeyType.Rsa && options.KeySize < 2048) {
+            throw new ArgumentException("RSA keys need at least 2048 bits.", nameof(options));
+        }
 
         var subject = BuildSubject(options);
 
@@ -130,24 +138,14 @@ public static class CsrGenerator {
             AddSubjectAltNames(request, options.DnsNames);
             var csrBytes = request.CreateSigningRequest();
             var csrPem = ToPem("CERTIFICATE REQUEST", csrBytes);
-#if NETSTANDARD2_0 || NET472
-            const string emptyPem = "";
-            return new GeneratedCsr {
-                Csr = csrPem,
-                PrivateKeyPem = emptyPem,
-                PublicKeyPem = emptyPem,
-                KeyType = CsrKeyType.Rsa
-            };
-#else
-            var privatePem = ToPem("PRIVATE KEY", rsa.ExportPkcs8PrivateKey());
-            var publicPem = ToPem("PUBLIC KEY", rsa.ExportSubjectPublicKeyInfo());
+            var privatePem = PrivateKeyPem(Pkcs8Encoder.Export(rsa));
+            var publicPem = ToPem("PUBLIC KEY", Pkcs8Encoder.ExportPublic(rsa));
             return new GeneratedCsr {
                 Csr = csrPem,
                 PrivateKeyPem = privatePem,
                 PublicKeyPem = publicPem,
                 KeyType = CsrKeyType.Rsa
             };
-#endif
         } finally {
             rsa.Dispose();
         }
@@ -166,35 +164,39 @@ public static class CsrGenerator {
         AddSubjectAltNames(request, options.DnsNames);
         var csrBytes = request.CreateSigningRequest();
         var csrPem = ToPem("CERTIFICATE REQUEST", csrBytes);
-#if NETSTANDARD2_0 || NET472
-        const string emptyPem = "";
-        return new GeneratedCsr {
-            Csr = csrPem,
-            PrivateKeyPem = emptyPem,
-            PublicKeyPem = emptyPem,
-            KeyType = CsrKeyType.Ecdsa
-        };
-#else
-        var privatePem = ToPem("PRIVATE KEY", ecdsa.ExportPkcs8PrivateKey());
-        var publicPem = ToPem("PUBLIC KEY", ecdsa.ExportSubjectPublicKeyInfo());
+        var privatePem = PrivateKeyPem(Pkcs8Encoder.Export(ecdsa));
+        var publicPem = ToPem("PUBLIC KEY", Pkcs8Encoder.ExportPublic(ecdsa));
         return new GeneratedCsr {
             Csr = csrPem,
             PrivateKeyPem = privatePem,
             PublicKeyPem = publicPem,
             KeyType = CsrKeyType.Ecdsa
         };
-#endif
     }
 
     private static string BuildSubject(CsrOptions options) {
-        var parts = new List<string> { $"CN={options.CommonName}" };
-        if (!string.IsNullOrWhiteSpace(options.Organization)) parts.Add($"O={options.Organization}");
-        if (!string.IsNullOrWhiteSpace(options.OrganizationalUnit)) parts.Add($"OU={options.OrganizationalUnit}");
-        if (!string.IsNullOrWhiteSpace(options.Locality)) parts.Add($"L={options.Locality}");
-        if (!string.IsNullOrWhiteSpace(options.StateOrProvince)) parts.Add($"S={options.StateOrProvince}");
-        if (!string.IsNullOrWhiteSpace(options.Country)) parts.Add($"C={options.Country}");
-        if (!string.IsNullOrWhiteSpace(options.EmailAddress)) parts.Add($"E={options.EmailAddress}");
+        var parts = new List<string> { $"CN={Quote(options.CommonName)}" };
+        if (!string.IsNullOrWhiteSpace(options.Organization)) parts.Add($"O={Quote(options.Organization!)}");
+        if (!string.IsNullOrWhiteSpace(options.OrganizationalUnit)) parts.Add($"OU={Quote(options.OrganizationalUnit!)}");
+        if (!string.IsNullOrWhiteSpace(options.Locality)) parts.Add($"L={Quote(options.Locality!)}");
+        if (!string.IsNullOrWhiteSpace(options.StateOrProvince)) parts.Add($"S={Quote(options.StateOrProvince!)}");
+        if (!string.IsNullOrWhiteSpace(options.Country)) parts.Add($"C={Quote(options.Country!)}");
+        if (!string.IsNullOrWhiteSpace(options.EmailAddress)) parts.Add($"E={Quote(options.EmailAddress!)}");
         return string.Join(",", parts);
+    }
+
+    /// <summary>
+    /// Quotes one value of the subject, so a comma or an equals sign in it ("Example, Inc.") stays part of
+    /// the value instead of starting another field.
+    /// </summary>
+    private static string Quote(string value) => "\"" + value.Trim().Replace("\"", "\"\"") + "\"";
+
+    private static string PrivateKeyPem(byte[] pkcs8) {
+        try {
+            return ToPem("PRIVATE KEY", pkcs8);
+        } finally {
+            Array.Clear(pkcs8, 0, pkcs8.Length);
+        }
     }
 
     private static void AddSubjectAltNames(CertificateRequest request, IEnumerable<string> dnsNames) {

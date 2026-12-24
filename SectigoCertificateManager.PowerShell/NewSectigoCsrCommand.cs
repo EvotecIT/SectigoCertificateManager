@@ -59,7 +59,7 @@ public sealed class NewSectigoCsrCommand : PSCmdlet {
 
     /// <summary>RSA key size (applies when KeyType is RSA).</summary>
     [Parameter()]
-    [ValidateRange(1024, int.MaxValue)]
+    [ValidateRange(2048, 16384)]
     [PSDefaultValue(Value = DefaultKeySize)]
     public int KeySize { get; set; } = DefaultKeySize;
 

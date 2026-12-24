@@ -13,6 +13,12 @@ public static class ApiConfigLoader {
     private sealed class TokenFileModel {
         public string Token { get; set; } = string.Empty;
         public DateTimeOffset ExpiresAt { get; set; }
+        public string? BaseUrl { get; set; }
+        public string? CustomerUri { get; set; }
+
+        public bool BelongsTo(string baseUrl, string customerUri) =>
+            (BaseUrl is null || string.Equals(BaseUrl.TrimEnd('/'), baseUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+            && (CustomerUri is null || string.Equals(CustomerUri, customerUri, StringComparison.OrdinalIgnoreCase));
     }
     private sealed class FileModel {
         /// <summary>Gets or sets the base URL.</summary>
@@ -54,6 +60,22 @@ public static class ApiConfigLoader {
     /// </summary>
     /// <param name="path">Optional custom token cache path; defaults to <c>~/.sectigo/token.json</c> or the <c>SECTIGO_TOKEN_CACHE_PATH</c> environment variable.</param>
     public static TokenInfo? ReadToken(string? path = null) {
+        var model = ReadTokenFile(path);
+        return model is null ? null : new TokenInfo(model.Token, model.ExpiresAt);
+    }
+
+    /// <summary>Reads a cached token that is still valid and was issued for this server and customer.</summary>
+    private static TokenInfo? ReadUsableToken(string? path, string baseUrl, string customerUri) {
+        var model = ReadTokenFile(path);
+        return model is null
+            || string.IsNullOrEmpty(model.Token)
+            || model.ExpiresAt <= DateTimeOffset.UtcNow
+            || !model.BelongsTo(baseUrl, customerUri)
+                ? null
+                : new TokenInfo(model.Token, model.ExpiresAt);
+    }
+
+    private static TokenFileModel? ReadTokenFile(string? path) {
         var tokenPath = Path.GetFullPath(GetTokenPath(path));
         lock (s_tokenPathLocks.GetOrAdd(tokenPath, static _ => new object())) {
             if (!File.Exists(tokenPath)) {
@@ -63,8 +85,12 @@ public static class ApiConfigLoader {
             using var stream = new FileStream(tokenPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             using var reader = new StreamReader(stream);
             var json = reader.ReadToEnd();
-            var model = JsonSerializer.Deserialize<TokenFileModel>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            return model is null ? null : new TokenInfo(model.Token, model.ExpiresAt);
+            try {
+                return JsonSerializer.Deserialize<TokenFileModel>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            } catch (JsonException) {
+                // A damaged cache is the same as no cache: signing in again replaces it.
+                return null;
+            }
         }
     }
 
@@ -73,7 +99,9 @@ public static class ApiConfigLoader {
     /// </summary>
     /// <param name="info">Token information to persist.</param>
     /// <param name="path">Optional custom token cache path; defaults to <c>~/.sectigo/token.json</c> or the <c>SECTIGO_TOKEN_CACHE_PATH</c> environment variable.</param>
-    public static void WriteToken(TokenInfo info, string? path = null) {
+    public static void WriteToken(TokenInfo info, string? path = null) => WriteToken(info, path, baseUrl: null, customerUri: null);
+
+    internal static void WriteToken(TokenInfo info, string? path, string? baseUrl, string? customerUri) {
         if (info is null) {
             throw new ArgumentNullException(nameof(info));
         }
@@ -84,11 +112,16 @@ public static class ApiConfigLoader {
             Directory.CreateDirectory(dir);
         }
 
-        var json = JsonSerializer.Serialize(new TokenFileModel { Token = info.Token, ExpiresAt = info.ExpiresAt });
+        var json = JsonSerializer.Serialize(new TokenFileModel {
+            Token = info.Token,
+            ExpiresAt = info.ExpiresAt,
+            BaseUrl = baseUrl,
+            CustomerUri = customerUri
+        });
         lock (s_tokenPathLocks.GetOrAdd(tokenPath, static _ => new object())) {
             var tempPath = tokenPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try {
-                using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                using (var stream = CreatePrivateFile(tempPath)) {
                     using var writer = new StreamWriter(stream);
                     writer.Write(json);
                     writer.Flush();
@@ -106,11 +139,21 @@ public static class ApiConfigLoader {
                 }
             }
         }
-#if NET6_0_OR_GREATER
+    }
+
+    /// <summary>Creates a file only its owner can read, from the first byte on.</summary>
+    private static FileStream CreatePrivateFile(string path) {
+#if NET7_0_OR_GREATER
         if (!OperatingSystem.IsWindows()) {
-            File.SetUnixFileMode(tokenPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            return new FileStream(path, new FileStreamOptions {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+            });
         }
 #endif
+        return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
     }
 
     /// <summary>
@@ -130,10 +173,7 @@ public static class ApiConfigLoader {
             return new ApiConfig(baseUrl, string.Empty, string.Empty, customerUri, ApiVersionHelper.Parse(version), token: token, tokenCachePath: tokenPath);
         }
 
-        var cached = ReadToken(tokenPath);
-        if (cached is not null && cached.ExpiresAt <= DateTimeOffset.UtcNow) {
-            cached = null;
-        }
+        var cached = baseUrl is null || customerUri is null ? null : ReadUsableToken(tokenPath, baseUrl, customerUri);
 
         if (baseUrl is not null && cached is not null && customerUri is not null) {
             return new ApiConfig(baseUrl, string.Empty, string.Empty, customerUri, ApiVersionHelper.Parse(version), token: cached.Token, tokenExpiresAt: cached.ExpiresAt, tokenCachePath: tokenPath);
@@ -164,11 +204,8 @@ public static class ApiConfigLoader {
         var model = JsonSerializer.Deserialize<FileModel>(json, options)
                     ?? throw new InvalidOperationException("Invalid configuration file.");
 
-        var cache = ReadToken(tokenPath);
-        if (cache is not null && cache.ExpiresAt <= DateTimeOffset.UtcNow) {
-            cache = null;
-        }
-
+        // The expiry belongs to the cached token, not to one written in the credentials file.
+        var cache = model.Token is null ? ReadUsableToken(tokenPath, model.BaseUrl, model.CustomerUri) : null;
         var tokenValue = model.Token ?? cache?.Token;
         DateTimeOffset? expires = cache?.ExpiresAt;
 

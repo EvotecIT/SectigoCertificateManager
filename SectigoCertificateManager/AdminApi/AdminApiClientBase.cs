@@ -36,7 +36,7 @@ public abstract class AdminApiClientBase : IDisposable {
         _config = Guard.AgainstNull(config, nameof(config));
 
         if (httpClient is null) {
-            _httpClient = new HttpClient();
+            _httpClient = new HttpClient(SecureEndpoint.CreateHandler());
             _ownsHttpClient = true;
         } else {
             _httpClient = httpClient;

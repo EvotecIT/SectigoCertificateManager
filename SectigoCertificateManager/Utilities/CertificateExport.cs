@@ -10,6 +10,16 @@ using System.Text;
 /// Provides utility methods for saving certificates in various formats.
 /// </summary>
 public static class CertificateExport {
+    // A byte order mark before the first line makes OpenSSL and most servers reject the file.
+    private static readonly Encoding s_pemEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+    private static void EnsureDirectory(string path) {
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory)) {
+            Directory.CreateDirectory(directory);
+        }
+    }
+
     /// <summary>Saves the certificate as a PEM encoded file.</summary>
     /// <param name="certificate">Certificate to export.</param>
     /// <param name="path">Destination file path.</param>
@@ -21,8 +31,8 @@ public static class CertificateExport {
         builder.AppendLine("-----BEGIN CERTIFICATE-----");
         builder.AppendLine(Convert.ToBase64String(certificate.Export(X509ContentType.Cert), Base64FormattingOptions.InsertLineBreaks));
         builder.AppendLine("-----END CERTIFICATE-----");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, builder.ToString(), Encoding.UTF8);
+        EnsureDirectory(path);
+        File.WriteAllText(path, builder.ToString(), s_pemEncoding);
     }
 
     /// <summary>Saves the certificate in DER format.</summary>
@@ -30,7 +40,7 @@ public static class CertificateExport {
     /// <param name="path">Destination file path.</param>
     public static void SaveDer(X509Certificate2 certificate, string path) {
         Guard.AgainstNullOrEmpty(path, nameof(path), "Path cannot be null or empty.");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        EnsureDirectory(path);
         File.WriteAllBytes(path, certificate.Export(X509ContentType.Cert));
     }
 
@@ -40,10 +50,7 @@ public static class CertificateExport {
     /// <param name="password">Optional password protecting the PFX.</param>
     public static void SavePfx(X509Certificate2 certificate, string path, string? password = null) {
         Guard.AgainstNullOrEmpty(path, nameof(path), "Path cannot be null or empty.");
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory)) {
-            Directory.CreateDirectory(directory);
-        }
+        EnsureDirectory(path);
         var bytes = password is null
             ? certificate.Export(X509ContentType.Pfx)
             : certificate.Export(X509ContentType.Pfx, password);
@@ -102,10 +109,7 @@ public static class CertificateExport {
         var bytes = password is null
             ? certificate.Export(X509ContentType.Pfx)
             : certificate.Export(X509ContentType.Pfx, password);
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory)) {
-            Directory.CreateDirectory(directory);
-        }
+        EnsureDirectory(path);
         using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None)) {
             stream.Write(bytes, 0, bytes.Length);
         }
@@ -144,7 +148,7 @@ public static class CertificateExport {
             builder.AppendLine("-----END CERTIFICATE-----");
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, builder.ToString(), Encoding.UTF8);
+        EnsureDirectory(path);
+        File.WriteAllText(path, builder.ToString(), s_pemEncoding);
     }
 }

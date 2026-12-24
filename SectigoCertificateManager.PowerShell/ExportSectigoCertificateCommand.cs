@@ -8,6 +8,7 @@ namespace SectigoCertificateManager.PowerShell;
 
 /// <summary>Downloads and exports a certificate.</summary>
 /// <para>Uses the active Sectigo connection, downloads the certificate, and saves it to disk.</para>
+/// <para>The file never contains the private key. When Sectigo holds the key, use Get-SectigoCertificateKeystoreLink to download both.</para>
 /// <example>
 ///   <summary>Export a certificate as PEM</summary>
 ///   <code>Export-SectigoCertificate -CertificateId 12345 -Path '.\certificate.pem' -Format Pem</code>
@@ -66,6 +67,12 @@ public sealed class ExportSectigoCertificateCommand : AsyncPSCmdlet {
             ThrowTerminatingError(record);
         }
 
+        // Relative paths belong to the current PowerShell location, not to the folder the process started in.
+        var destination = SessionState.Path.GetUnresolvedProviderPathFromPSPath(Path);
+        if (Format == CertificateFileFormat.Pfx) {
+            WriteWarning("The PFX will hold the certificate without its private key. When Sectigo holds the key, use Get-SectigoCertificateKeystoreLink to download both.");
+        }
+
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(CancelToken, CancellationToken);
         var effectiveToken = linked.Token;
 
@@ -81,8 +88,8 @@ public sealed class ExportSectigoCertificateCommand : AsyncPSCmdlet {
             }
 
             WriteVerbose(usingAdmin
-                ? $"Downloading certificate {CertificateId} using the Admin API and exporting as {Format} to '{Path}'."
-                : $"Downloading certificate {CertificateId} using the legacy API and exporting as {Format} to '{Path}'.");
+                ? $"Downloading certificate {CertificateId} using the Admin API and exporting as {Format} to '{destination}'."
+                : $"Downloading certificate {CertificateId} using the legacy API and exporting as {Format} to '{destination}'.");
 
             using var certificate = await service
                 .DownloadCertificateAsync(CertificateId, format: null, cancellationToken: effectiveToken)
@@ -90,13 +97,13 @@ public sealed class ExportSectigoCertificateCommand : AsyncPSCmdlet {
 
             switch (Format) {
                 case CertificateFileFormat.Pem:
-                    CertificateExport.SavePem(certificate, Path);
+                    CertificateExport.SavePem(certificate, destination);
                     break;
                 case CertificateFileFormat.Der:
-                    CertificateExport.SaveDer(certificate, Path);
+                    CertificateExport.SaveDer(certificate, destination);
                     break;
                 case CertificateFileFormat.Pfx:
-                    CertificateExport.SavePfx(certificate, Path, PfxPassword);
+                    CertificateExport.SavePfx(certificate, destination, PfxPassword);
                     break;
             }
         } finally {

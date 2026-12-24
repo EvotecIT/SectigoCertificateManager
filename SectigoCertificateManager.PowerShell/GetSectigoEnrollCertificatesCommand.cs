@@ -50,8 +50,19 @@ public sealed class GetSectigoEnrollCertificatesCommand : AsyncPSCmdlet {
 
     /// <summary>Calls the Enroll list endpoint and writes JSON results.</summary>
     protected override async Task ProcessRecordAsync() {
-        using var client = new HttpClient();
         var trimmedBase = BaseUrl.TrimEnd('/');
+        if (!Uri.TryCreate(trimmedBase, UriKind.Absolute, out var address)
+            || (!string.Equals(address.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) && !address.IsLoopback)) {
+            ThrowTerminatingError(new ErrorRecord(
+                new ArgumentException("The address must use HTTPS because the password is sent with the request.", nameof(BaseUrl)),
+                "HttpsRequired",
+                ErrorCategory.InvalidArgument,
+                BaseUrl));
+        }
+
+        // A redirect would repeat the login and password headers to whichever server it names.
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        using var client = new HttpClient(handler);
         var url = $"{trimmedBase}/api/v1/certificates?size={Size}&position={Position}";
         WriteVerbose(
             $"Requesting Enroll certificates from '{trimmedBase}' with Size={Size}, Position={Position}.");
