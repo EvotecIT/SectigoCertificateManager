@@ -68,7 +68,12 @@ public sealed class ExportSectigoCertificateCommand : AsyncPSCmdlet {
         }
 
         // Relative paths belong to the current PowerShell location, not to the folder the process started in.
-        var destination = SessionState.Path.GetUnresolvedProviderPathFromPSPath(Path);
+        var destination = SessionState.Path.GetUnresolvedProviderPathFromPSPath(Path, out var provider, out _);
+        if (!string.Equals(provider.Name, "FileSystem", StringComparison.OrdinalIgnoreCase)) {
+            var ex = new ArgumentException($"'{Path}' is not a file. Choose a path on a disk.", nameof(Path));
+            ThrowTerminatingError(new ErrorRecord(ex, "InvalidPath", ErrorCategory.InvalidArgument, Path));
+        }
+
         if (Format == CertificateFileFormat.Pfx) {
             WriteWarning("The PFX will hold the certificate without its private key. When Sectigo holds the key, use Get-SectigoCertificateKeystoreLink to download both.");
         }

@@ -67,8 +67,7 @@ else if (string.Equals(args[0], "search-orders", StringComparison.OrdinalIgnoreC
     }
 
     var config = ApiConfigLoader.Load();
-    using var httpClient = new HttpClient();
-    var client = new SectigoClient(config, httpClient);
+    using var client = new SectigoClient(config);
     var ordersClient = new OrdersClient(client);
     var request = new OrderSearchRequest { Size = size, Position = position };
     var result = await ordersClient.SearchAsync(request);

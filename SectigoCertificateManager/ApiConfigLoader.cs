@@ -16,9 +16,12 @@ public static class ApiConfigLoader {
         public string? BaseUrl { get; set; }
         public string? CustomerUri { get; set; }
 
+        /// <summary>A token that does not say where it came from is not sent anywhere; signing in again replaces it.</summary>
         public bool BelongsTo(string baseUrl, string customerUri) =>
-            (BaseUrl is null || string.Equals(BaseUrl.TrimEnd('/'), baseUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
-            && (CustomerUri is null || string.Equals(CustomerUri, customerUri, StringComparison.OrdinalIgnoreCase));
+            BaseUrl is not null
+            && CustomerUri is not null
+            && string.Equals(BaseUrl.TrimEnd('/'), baseUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)
+            && string.Equals(CustomerUri, customerUri, StringComparison.OrdinalIgnoreCase);
     }
     private sealed class FileModel {
         /// <summary>Gets or sets the base URL.</summary>
@@ -95,13 +98,21 @@ public static class ApiConfigLoader {
     }
 
     /// <summary>
-    /// Writes a token to the default token cache path or to the specified path.
+    /// Writes a token to the default token cache path or to the specified path, for use with <see cref="ReadToken"/>.
+    /// <c>Load</c> uses only tokens stored together with their server and customer.
     /// </summary>
     /// <param name="info">Token information to persist.</param>
     /// <param name="path">Optional custom token cache path; defaults to <c>~/.sectigo/token.json</c> or the <c>SECTIGO_TOKEN_CACHE_PATH</c> environment variable.</param>
     public static void WriteToken(TokenInfo info, string? path = null) => WriteToken(info, path, baseUrl: null, customerUri: null);
 
-    internal static void WriteToken(TokenInfo info, string? path, string? baseUrl, string? customerUri) {
+    /// <summary>
+    /// Writes a token together with the server and customer it was issued for, so that <c>Load</c> can use it again.
+    /// </summary>
+    /// <param name="info">Token information to persist.</param>
+    /// <param name="path">Custom token cache path, or <c>null</c> for the default path.</param>
+    /// <param name="baseUrl">Base URL of the server that issued the token.</param>
+    /// <param name="customerUri">Customer URI the token belongs to.</param>
+    public static void WriteToken(TokenInfo info, string? path, string? baseUrl, string? customerUri) {
         if (info is null) {
             throw new ArgumentNullException(nameof(info));
         }
